@@ -2,10 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   checkHermesUpdate,
+  createCronJob,
+  deleteCronJob,
   getActionStatus,
+  getCronJob,
+  getCronJobRuns,
+  getCronJobs,
   getStatus,
+  pauseCronJob,
+  resumeCronJob,
   restartGateway,
   setApiRequestProfile,
+  triggerCronJob,
+  updateCronJob,
   updateHermes
 } from './hermes'
 
@@ -14,7 +23,7 @@ import {
 // update hit the backend they're actually on — not the primary/default. The
 // System-panel "restart does nothing" bug was these helpers dropping it.
 describe('backend action helpers are profile-scoped', () => {
-  const api = vi.fn(async (_req: { path: string; profile?: string }) => ({}) as never)
+  const api = vi.fn(async (_req: { body?: unknown; method?: string; path: string; profile?: string }) => ({}) as never)
 
   beforeEach(() => {
     ;(window as { hermesDesktop?: unknown }).hermesDesktop = { api }
@@ -44,6 +53,24 @@ describe('backend action helpers are profile-scoped', () => {
 
     for (const call of api.mock.calls) {
       expect(call[0].profile).toBe('coder')
+    }
+  })
+
+  it('forwards the active profile to cron job helpers', async () => {
+    setApiRequestProfile('rocky')
+
+    void getCronJobs()
+    void getCronJob('job-1')
+    await getCronJobRuns('job-1')
+    void createCronJob({ name: 'Daily check', prompt: 'Check in', schedule: '0 8 * * *' })
+    void updateCronJob('job-1', { name: 'Updated check' })
+    void pauseCronJob('job-1')
+    void resumeCronJob('job-1')
+    void triggerCronJob('job-1')
+    void deleteCronJob('job-1')
+
+    for (const call of api.mock.calls) {
+      expect(call[0].profile).toBe('rocky')
     }
   })
 })
